@@ -7,8 +7,6 @@
 
 var insert_symbols = new function () {
 
-    const SETUP_TIMEOUT = 500;  // To prevent our code trying to add listeners before HTML is ready
-
     const KEY_SPACE = 32;
     const KEY_ENTER = 13;
 
@@ -72,21 +70,20 @@ var insert_symbols = new function () {
         })
     }
 
-    // For Anki 2.1.50+
+    // For Anki 2.1.50+. Anki's editor now renders the editable element
+    // asynchronously inside a regular div, without a shadow root. Listen at
+    // the document so newly rendered fields work without a timing delay.
     this.addListenersV2 =  function() {
-        setTimeout(() => {
-            editorFields = document.getElementsByClassName("rich-text-editable");
-
-            for (field of editorFields) {
-                if (field.shadowRoot !== undefined) {
-                    if (!field.hasAttribute("has-type-symbols")) {
-                        field.shadowRoot.addEventListener("keydown", this.onKeyDown);
-                        field.shadowRoot.addEventListener("keyup", this.onKeyUp);
-                        field.setAttribute("has-type-symbols", "");
-                    }
-                }
+        document.addEventListener("keydown", (evt) => {
+            if (evt.target.closest(".rich-text-editable [contenteditable]")) {
+                this.onKeyDown(evt);
             }
-        }, SETUP_TIMEOUT);   
+        });
+        document.addEventListener("keyup", (evt) => {
+            if (evt.target.closest(".rich-text-editable [contenteditable]")) {
+                this.onKeyUp(evt);
+            }
+        });
     }
 
     if (typeof forEditorField !== 'undefined') {
@@ -95,14 +92,22 @@ var insert_symbols = new function () {
         this.addListenersV2();
     }
 
-    /**
-     * Add event handlers to Reviewer key events to extend functionality to
-     * "Edit Field During Review" plugin. This needs to be called each time
-     * a question/answer is shown since that is when fields are made editable.
-     */
+    /** Handle fields made editable after the reviewer question/answer appears. */
     this.setupReviewerKeyEvents = function () {
-        $("[contenteditable]").keydown(this.onKeyDown);
-        $("[contenteditable]").keyup(this.onKeyUp);
+        if (this.reviewerListenersInstalled) {
+            return;
+        }
+        this.reviewerListenersInstalled = true;
+        document.addEventListener("keydown", (evt) => {
+            if (evt.target.closest("[contenteditable]")) {
+                this.onKeyDown(evt);
+            }
+        });
+        document.addEventListener("keyup", (evt) => {
+            if (evt.target.closest("[contenteditable]")) {
+                this.onKeyUp(evt);
+            }
+        });
     }
 
     // Pattern Matching:
