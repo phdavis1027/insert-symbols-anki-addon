@@ -86,28 +86,43 @@ var insert_symbols = new function () {
         });
     }
 
-    if (typeof forEditorField !== 'undefined') {
-        this.addListenersV1();
-    } else {
-        this.addListenersV2();
+    this.setupEditorKeyEvents = function () {
+        if (typeof forEditorField !== 'undefined') {
+            this.addListenersV1();
+        } else {
+            this.addListenersV2();
+        }
     }
 
-    /** Handle fields made editable after the reviewer question/answer appears. */
+    /** Attach to review fields, including ones created by Command/Ctrl+click. */
     this.setupReviewerKeyEvents = function () {
-        if (this.reviewerListenersInstalled) {
-            return;
+        const attach = () => {
+            $("[contenteditable]").off("keydown", this.onKeyDown).keydown(this.onKeyDown);
+            $("[contenteditable]").off("keyup", this.onKeyUp).keyup(this.onKeyUp);
+        };
+        attach();
+        if (!this._cmdClickWatcher) {
+            this._cmdClickWatcher = true;
+            // Anki's type-the-answer box is an input, not a contenteditable field.
+            document.addEventListener("input", (evt) => {
+                const field = evt.target;
+                if (field.id !== "typeans" || field.selectionStart === null) {
+                    return;
+                }
+                const end = field.selectionStart;
+                const whitespace = end > 0 && /\s/.test(field.value[end - 1]);
+                const matchEnd = whitespace ? end - 1 : end;
+                const result = matchesKeyword(field.value, matchEnd, whitespace);
+                if (result.val !== null) {
+                    field.setRangeText(result.val, matchEnd - result.keylen, matchEnd, "end");
+                }
+            });
+            document.addEventListener("mousedown", (evt) => {
+                if (evt.metaKey || evt.ctrlKey) {
+                    setTimeout(attach, 100);
+                }
+            });
         }
-        this.reviewerListenersInstalled = true;
-        document.addEventListener("keydown", (evt) => {
-            if (evt.target.closest("[contenteditable]")) {
-                this.onKeyDown(evt);
-            }
-        });
-        document.addEventListener("keyup", (evt) => {
-            if (evt.target.closest("[contenteditable]")) {
-                this.onKeyUp(evt);
-            }
-        });
     }
 
     // Pattern Matching:

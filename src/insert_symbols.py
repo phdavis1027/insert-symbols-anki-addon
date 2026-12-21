@@ -112,6 +112,8 @@ def on_editor_load_note(editor: Editor, focusTo=None):
         ins_sym_webview_owners['editors'].append(editor)
 
     _load_JS(editor.web)
+    if JS_FILE == "replacer.js":
+        editor.web.eval("insert_symbols.setupEditorKeyEvents()")
 
 def on_editor_cleanup(editor: Editor):
     """
